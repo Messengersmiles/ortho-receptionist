@@ -20,9 +20,7 @@ const twilioNumber = "+17144770304";
 const officeLineTextNumber = "+17149420707";
 const doctorEmergencyNumber = "+17145007127";
 
-const OFFICE_TIMEZONE = "America/Los_Angeles";
 const ELEVENLABS_VOICE = "gJx1vCzNCD1EQHT212Ls";
-const TUESDAY_LUNCH_PATTERN_OVERRIDE = null;
 
 // In-memory call sessions by callSid
 const sessions = new Map();
@@ -61,82 +59,6 @@ async function safeText(to, body) {
   } catch (err) {
     console.error(`Failed to text ${to}:`, err.message);
   }
-}
-
-function getPartsInTimeZone(date, timeZone) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "short",
-    hour: "numeric",
-    minute: "numeric",
-    hour12: false,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  });
-
-  const parts = formatter.formatToParts(date);
-  const map = {};
-
-  for (const part of parts) {
-    if (part.type !== "literal") {
-      map[part.type] = part.value;
-    }
-  }
-
-  return {
-    weekday: map.weekday,
-    hour: Number(map.hour),
-    minute: Number(map.minute),
-    year: Number(map.year),
-    month: Number(map.month),
-    day: Number(map.day),
-  };
-}
-
-function getTuesdayLunchPattern(now = new Date()) {
-  if (
-    TUESDAY_LUNCH_PATTERN_OVERRIDE === "A" ||
-    TUESDAY_LUNCH_PATTERN_OVERRIDE === "B"
-  ) {
-    return TUESDAY_LUNCH_PATTERN_OVERRIDE;
-  }
-
-  const anchorTuesdayUtc = new Date("2026-03-31T12:00:00Z");
-  const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-  const diffMs = now.getTime() - anchorTuesdayUtc.getTime();
-  const weeksFromAnchor = Math.floor(diffMs / msPerWeek);
-
-  return Math.abs(weeksFromAnchor) % 2 === 0 ? "A" : "B";
-}
-
-function isWithinTimeRange(currentMinutes, startHour, startMinute, endHour, endMinute) {
-  const start = startHour * 60 + startMinute;
-  const end = endHour * 60 + endMinute;
-  return currentMinutes >= start && currentMinutes < end;
-}
-
-function isLunchHour(now = new Date()) {
-  const parts = getPartsInTimeZone(now, OFFICE_TIMEZONE);
-  const currentMinutes = parts.hour * 60 + parts.minute;
-
-  if (parts.weekday === "Mon") {
-    return isWithinTimeRange(currentMinutes, 13, 0, 13, 40);
-  }
-
-  if (parts.weekday === "Tue") {
-    const pattern = getTuesdayLunchPattern(now);
-    if (pattern === "A") {
-      return isWithinTimeRange(currentMinutes, 12, 0, 13, 30);
-    }
-    return isWithinTimeRange(currentMinutes, 13, 0, 13, 40);
-  }
-
-  if (parts.weekday === "Wed" || parts.weekday === "Thu") {
-    return isWithinTimeRange(currentMinutes, 12, 0, 13, 30);
-  }
-
-  return false;
 }
 
 function normalizeSpeech(text) {
@@ -367,9 +289,8 @@ app.post("/voice", (req, res) => {
     ttsProvider: "ElevenLabs",
     voice: ELEVENLABS_VOICE,
     interruptible: "speech",
-   welcomeGreeting: isLunchHour()
-  ? "Hi, thank you for calling Messenger Orthodontics. Our team is currently at lunch, but I'm a virtual receptionist and I'm here to gather a few details so our team can better assist you when they return."
-  : "Hi, thank you for calling Messenger Orthodontics. Our team is with patients right now, but I'm a virtual receptionist and I'm here to gather a few details so our team can better assist you.",
+    welcomeGreeting:
+      "Hi, thank you for calling Messenger Orthodontics. Our team is currently unavailable to answer the phone, but I'm a virtual receptionist and I'm here to gather a few details so our team can get back to you promptly.",
   });
 
   res.type("text/xml");

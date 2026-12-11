@@ -21,6 +21,13 @@ const officeLineTextNumber = "+17149420707";
 const doctorEmergencyNumber = "+17145007127";
 
 const ELEVENLABS_VOICE = "gJx1vCzNCD1EQHT212Ls";
+const OFFICE_HOURS_REPLY = [
+  "Our office hours are Monday, 11 a.m. to 5 p.m.",
+  "Tuesdays alternate between 11 a.m. to 5 p.m. and 9 a.m. to 5 p.m.",
+  "Wednesday and Thursday, 9 a.m. to 5 p.m.",
+  "We are closed Friday through Sunday.",
+  "Is there anything else we can help you with today? You can say schedule an appointment, reschedule, comfort visit, ask a question, other office, or no.",
+].join(" ");
 
 // In-memory call sessions by callSid
 const sessions = new Map();
@@ -100,6 +107,19 @@ function classifyIntent(text) {
   }
 
   if (
+    t.includes("office hours") ||
+    t.includes("when are you open") ||
+    t.includes("what time") ||
+    /\bhours\b/.test(t) ||
+    /\bopen\b/.test(t) ||
+    /\bclosing\b/.test(t) ||
+    /\bclosed\b/.test(t) ||
+    /\bclose\b/.test(t)
+  ) {
+    return "office-hours";
+  }
+
+  if (
     t.includes("question") ||
     t.includes("insurance") ||
     t.includes("billing") ||
@@ -122,6 +142,33 @@ function classifyIntent(text) {
   }
 
   return "other";
+}
+
+function isDecliningFurtherHelp(text) {
+  const t = (text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!t) return false;
+
+  if (classifyIntent(text) === "office-hours") return false;
+
+  const asksForSomethingElse =
+    /\b(schedule|reschedule|appointment|comfort|question|billing|insurance|retainer|other office|other dentist|dental office|dental lab)\b/.test(
+      t
+    ) && !/\b(no questions?|nothing else)\b/.test(t);
+
+  if (asksForSomethingElse) return false;
+
+  return (
+    /^(no|nope|nah)\b/.test(t) ||
+    /\bnothing(\s+else)?\b/.test(t) ||
+    /\b(thanks|thank you)\b/.test(t) ||
+    /\b(goodbye|good bye|bye|hang up)\b/.test(t) ||
+    /\b(that'?s all|that is all|that'?s it|all set|i'?m good|i am good)\b/.test(t)
+  );
 }
 
 function looksEmergency(text) {
@@ -342,6 +389,11 @@ wss.on("connection", (ws) => {
           sendTextToken(ws, "I'm sorry, I didn't catch that. Please say the patient's first and last name.");
         } else if (session.stage === "ask-reason") {
           sendTextToken(ws, "I'm sorry, I didn't catch that. Please briefly tell me what you need help with today.");
+        } else if (session.stage === "ask-after-office-hours") {
+          sendTextToken(
+            ws,
+            "I'm sorry, I didn't catch that. Do you need anything else today? You can say schedule an appointment, reschedule, comfort visit, ask a question, other office, or no."
+          );
         } else if (session.stage === "ask-appointment-type") {
           sendTextToken(ws, "I'm sorry, I didn't catch that. What kind of appointment is this for? For example, a new patient consultation, braces appointment, retainer check, or new retainer.");
         } else if (session.stage === "ask-times") {
@@ -370,9 +422,33 @@ wss.on("connection", (ws) => {
 
         sendTextToken(
           ws,
-          "Thank you. How can we help today? You can say schedule an appointment, reschedule, comfort visit, ask a question, or other office."
+          "Thank you. How can we help today? You can say schedule an appointment, reschedule, comfort visit, ask a question, office hours, or other office."
         );
         return;
+      }
+
+      if (session.stage === "ask-after-office-hours") {
+        if (isDecliningFurtherHelp(userText)) {
+          session.stage = "finish";
+          sendTextToken(
+            ws,
+            "You're welcome. Thank you for calling Messenger Orthodontics. Goodbye."
+          );
+
+          setTimeout(() => {
+            endConversation(ws, {
+              reason: "office-hours-complete",
+              callSid: session.callSid,
+              patientName: session.patientName,
+              intent: session.intent,
+            });
+          }, 4000);
+
+          sessions.delete(session.callSid);
+          return;
+        }
+
+        session.stage = "ask-reason";
       }
 
       if (session.stage === "ask-reason") {
@@ -462,6 +538,12 @@ Details: ${session.reason}`
             ws,
             "Thank you. What dental office or lab are you calling from?"
           );
+          return;
+        }
+
+        if (session.intent === "office-hours") {
+          session.stage = "ask-after-office-hours";
+          sendTextToken(ws, OFFICE_HOURS_REPLY);
           return;
         }
 
@@ -612,6 +694,8 @@ Details: ${session.reason}`
     if (currentCallSid && sessions.has(currentCallSid)) {
       const session = sessions.get(currentCallSid);
 
+      // A caller who only asked for office hours, then hung up, should not
+      // text the office. That stage is intentionally left out of this check.
       if (session && session.stage === "ask-name") {
         await notifyIncompleteCall(session);
       } else if (session && session.stage === "ask-reason" && !session.reason) {

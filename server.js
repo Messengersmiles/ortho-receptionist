@@ -73,95 +73,196 @@ function normalizeSpeech(text) {
   return (text || "").trim().replace(/\s+/g, " ");
 }
 
-function classifyIntent(text) {
-  const t = (text || "").toLowerCase();
+function speechText(text) {
+  return (text || "")
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-  if (
-    t.includes("reschedule") ||
-    t.includes("change appointment") ||
-    t.includes("move appointment")
-  ) {
-    return "reschedule";
-  }
+function isComfortVisit(t) {
+  const retainerProblem =
+    /\bretainer\b/.test(t) &&
+    /\b(broke|broken|cracked|crack|does not fit|doesn't fit|doesnt fit)\b/.test(t);
+  const bracketProblem =
+    /\bbracket\b/.test(t) &&
+    /\b(broken|loose|popped|came off|fell off|fell|off)\b/.test(t);
 
-  if (
-    t.includes("schedule") ||
-    t.includes("book appointment") ||
-    t.includes("make appointment") ||
-    t.includes("consultation") ||
-    t.includes("consult")
-  ) {
-    return "schedule";
-  }
-
-  if (
+  return (
     t.includes("comfort") ||
-    t.includes("pokey wire") ||
-    t.includes("broken bracket") ||
-    t.includes("wire") ||
-    t.includes("pain") ||
-    t.includes("swelling") ||
-    t.includes("trauma") ||
-    t.includes("loose band")
-  ) {
-    return "comfort-visit";
-  }
+    /\bwire\b/.test(t) ||
+    /\bpoking\b/.test(t) ||
+    /\bpokey\b/.test(t) ||
+    /\bpoke\b/.test(t) ||
+    t.includes("sticking out") ||
+    t.includes("rubbing") ||
+    /\bhurting\b/.test(t) ||
+    /\bsore\b/.test(t) ||
+    /\bpain\b/.test(t) ||
+    /\bswelling\b/.test(t) ||
+    t.includes("broken appliance") ||
+    /\bexpander\b/.test(t) ||
+    /\bloose band\b/.test(t) ||
+    /\bband came off\b/.test(t) ||
+    /\bcame off\b/.test(t) ||
+    /\bfell off\b/.test(t) ||
+    /\bpopped off\b/.test(t) ||
+    /\bbracket\b/.test(t) ||
+    bracketProblem ||
+    retainerProblem
+  );
+}
 
-  if (
+function isReschedule(t) {
+  return (
+    t.includes("reschedule") ||
+    t.includes("cancel") ||
+    t.includes("change appointment") ||
+    t.includes("change my appointment") ||
+    t.includes("move appointment") ||
+    t.includes("move my appointment") ||
+    t.includes("push back") ||
+    t.includes("can't make it") ||
+    t.includes("cannot make it") ||
+    t.includes("cant make it") ||
+    t.includes("won't be able to make it") ||
+    t.includes("wont be able to make it") ||
+    t.includes("will not be able to make it") ||
+    t.includes("won't make it") ||
+    t.includes("wont make it") ||
+    t.includes("running late") ||
+    t.includes("late for") ||
+    t.includes("can't come in") ||
+    t.includes("cannot come in") ||
+    t.includes("cant come in") ||
+    (/\bbump\b/.test(t) && /\bappointment\b/.test(t)) ||
+    (/\bmove\b/.test(t) && /\bappointment\b/.test(t)) ||
+    (/\bchange\b/.test(t) && /\bappointment\b/.test(t))
+  );
+}
+
+function isBookingRequest(t) {
+  return (
+    /\b(schedule|book)\b/.test(t) ||
+    t.includes("make an appointment") ||
+    t.includes("make appointment") ||
+    t.includes("set up an appointment") ||
+    t.includes("set up appointment") ||
+    t.includes("need an appointment") ||
+    t.includes("come in") ||
+    t.includes("see the doctor")
+  );
+}
+
+function isSchedule(t) {
+  return (
+    isBookingRequest(t) ||
+    t.includes("new patient") ||
+    t.includes("first visit") ||
+    t.includes("braces") ||
+    t.includes("invisalign") ||
+    t.includes("aligner") ||
+    t.includes("consultation") ||
+    /\bconsult\b/.test(t) ||
+    t.includes("retainer check")
+  );
+}
+
+function mentionsOfficeHours(text) {
+  const t = speechText(text);
+  const day =
+    "(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)";
+
+  return (
     t.includes("office hours") ||
+    t.includes("business hours") ||
+    t.includes("what are your hours") ||
     t.includes("when are you open") ||
+    t.includes("are you open") ||
     t.includes("what time") ||
+    t.includes("closing time") ||
+    /\bopen today\b/.test(t) ||
+    new RegExp(`\\bopen(?:\\s+on)?\\s+${day}\\b`).test(t) ||
     /\bhours\b/.test(t) ||
-    /\bopen\b/.test(t) ||
     /\bclosing\b/.test(t) ||
     /\bclosed\b/.test(t) ||
-    /\bclose\b/.test(t)
-  ) {
-    return "office-hours";
-  }
+    /\b(do you|when do you|time you)\s+close\b/.test(t)
+  );
+}
 
-  if (
-    t.includes("question") ||
-    t.includes("insurance") ||
-    t.includes("billing") ||
+function isInfoQuestion(t) {
+  return (
+    /\bquestions?\b/.test(t) ||
+    /\b(insurance|billing|payment|balance|address|location|directions|parking|forms|paperwork|records)\b/.test(t) ||
+    /\b(cost|price|quote)\b/.test(t) ||
+    /\bbills?\b/.test(t) ||
+    /\bpay\b/.test(t) ||
+    t.includes("how much") ||
+    t.includes("where are you") ||
+    t.includes("where do i") ||
+    /\bpark(?:ing)?\b/.test(t) ||
+    t.includes("lost retainer") ||
+    t.includes("new retainer") ||
+    t.includes("x-ray") ||
+    t.includes("xray") ||
+    t.includes("x ray")
+  );
+}
+
+function isQuestion(t) {
+  return (
+    isInfoQuestion(t) ||
     t.includes("retainer") ||
     t.includes("account")
-  ) {
-    return "question";
-  }
+  );
+}
 
-  if (
+function isOtherOffice(t) {
+  return (
     t.includes("other office") ||
     t.includes("other dentist") ||
     t.includes("other dental") ||
     t.includes("dental office") ||
     t.includes("dental lab") ||
     t.includes("lab calling") ||
-    t.includes("from the lab")
-  ) {
-    return "other-office";
-  }
+    t.includes("from the lab") ||
+    t.includes("oral surgeon") ||
+    t.includes("periodontist") ||
+    t.includes("pediatric dentist") ||
+    /\bdentist\b/.test(t) ||
+    /\breferral\b/.test(t) ||
+    /calling from\b.*\b(office|dental|dentist|lab)\b/.test(t)
+  );
+}
+
+function classifyIntent(text) {
+  const t = speechText(text);
+
+  if (isComfortVisit(t)) return "comfort-visit";
+  if (isReschedule(t)) return "reschedule";
+  if (isInfoQuestion(t) && !isBookingRequest(t)) return "question";
+  if (isSchedule(t)) return "schedule";
+  if (mentionsOfficeHours(t)) return "office-hours";
+  if (isQuestion(t)) return "question";
+  if (isOtherOffice(t)) return "other-office";
 
   return "other";
 }
 
 function isDecliningFurtherHelp(text) {
-  const t = (text || "")
-    .toLowerCase()
+  const t = speechText(text)
     .replace(/[^a-z0-9'\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
   if (!t) return false;
 
-  if (classifyIntent(text) === "office-hours") return false;
-
-  const asksForSomethingElse =
-    /\b(schedule|reschedule|appointment|comfort|question|billing|insurance|retainer|other office|other dentist|dental office|dental lab)\b/.test(
-      t
-    ) && !/\b(no questions?|nothing else)\b/.test(t);
-
-  if (asksForSomethingElse) return false;
+  const intent = classifyIntent(text);
+  if (intent !== "other" && intent !== "question") return false;
+  if (intent === "question" && !/\b(no questions?|nothing else)\b/.test(t)) {
+    return false;
+  }
 
   return (
     /^(no|nope|nah)\b/.test(t) ||
@@ -173,14 +274,33 @@ function isDecliningFurtherHelp(text) {
 }
 
 function looksEmergency(text) {
-  const t = (text || "").toLowerCase();
+  const t = speechText(text);
   return (
     t.includes("emergency") ||
     t.includes("bleeding") ||
+    t.includes("uncontrolled bleeding") ||
     t.includes("severe swelling") ||
+    t.includes("severe pain") ||
+    t.includes("swollen face") ||
+    t.includes("face is swollen") ||
+    t.includes("face swollen") ||
     t.includes("can't breathe") ||
+    t.includes("cannot breathe") ||
+    t.includes("cant breathe") ||
+    t.includes("can't swallow") ||
+    t.includes("cannot swallow") ||
+    t.includes("cant swallow") ||
     t.includes("trauma") ||
-    t.includes("accident")
+    t.includes("accident") ||
+    t.includes("knocked out") ||
+    t.includes("knocked a tooth") ||
+    t.includes("avulsed") ||
+    t.includes("hit in the mouth") ||
+    t.includes("hit in the face") ||
+    t.includes("hit in my mouth") ||
+    t.includes("hit in my face") ||
+    t.includes("hit my mouth") ||
+    t.includes("hit my face")
   );
 }
 
@@ -189,6 +309,8 @@ function isNewPatientConsultation(text) {
   return (
     t.includes("new patient consultation") ||
     t.includes("new patient consult") ||
+    t.includes("new patient") ||
+    t.includes("first visit") ||
     t.includes("consultation") ||
     t.includes("consult")
   );
@@ -236,14 +358,167 @@ function endConversation(ws, handoffData = {}) {
   );
 }
 
-async function notifyIncompleteCall(session) {
+function resolvedCallLabel(session) {
+  if (session.callTypeLabel) return session.callTypeLabel;
+
+  const intent =
+    session.intent ||
+    (session.pendingReason ? classifyIntent(session.pendingReason) : "");
+  const labels = {
+    reschedule: "Reschedule",
+    schedule: "Schedule",
+    "comfort-visit": "Comfort Visit",
+    question: "Question",
+    "other-office": "Other Office",
+    "office-hours": "Office Hours",
+  };
+
+  return labels[intent] || "Call";
+}
+
+async function notifyEarlyDisconnect(session) {
   const lines = [
-    getTextHeader("Call"),
-    `Patient: ${session.patientName || "No answer"}`,
+    `${getTextHeader(resolvedCallLabel(session))} (Call disconnected early)`,
+    `Patient: ${session.patientName || "Not captured"}`,
     `Caller: ${session.callerNumber || "Unknown"}`,
   ];
 
+  if (session.appointmentType) {
+    lines.push(`Appointment type: ${session.appointmentType}`);
+  }
+
+  if (session.preferredTimes) {
+    lines.push(`Preferred days/times: ${session.preferredTimes}`);
+  }
+
+  if (session.severity) {
+    lines.push(`Severity: ${session.severity}`);
+  }
+
+  if (session.sameDayAvailability) {
+    lines.push(`Available today: ${session.sameDayAvailability}`);
+  }
+
+  if (session.officeName) {
+    lines.push(`Office/Lab: ${session.officeName}`);
+  }
+
+  const notes = session.reason || session.pendingReason;
+  if (notes) {
+    lines.push(`Question/Notes: ${notes}`);
+  }
+
   await safeText(officeLineTextNumber, lines.join("\n"));
+}
+
+async function handleEmergency(session, ws, details) {
+  session.callTypeLabel = "Emergency";
+  session.reason = details;
+  session.stage = "finish";
+
+  const body = `🚨 POSSIBLE ORTHO EMERGENCY
+Patient: ${session.patientName || "Not captured"}
+Caller: ${session.callerNumber || "Unknown"}
+Details: ${details}`;
+
+  await safeText(doctorEmergencyNumber, body);
+  await safeText(officeLineTextNumber, body);
+
+  sendTextToken(
+    ws,
+    "Thank you. I've marked this as urgent and sent it to the team right away. If this is a serious medical emergency, please hang up and call 9 1 1."
+  );
+
+  setTimeout(() => {
+    endConversation(ws, {
+      reason: "possible-emergency",
+      callSid: session.callSid,
+    });
+  }, 4000);
+
+  sessions.delete(session.callSid);
+}
+
+async function continueIntake(session, ws, userText) {
+  if (looksEmergency(userText)) {
+    await handleEmergency(session, ws, userText);
+    return;
+  }
+
+  session.reason = userText;
+  session.intent = classifyIntent(userText);
+
+  const lead = session.acknowledgeName ? `Thank you, ${session.patientName}. ` : "";
+  session.acknowledgeName = false;
+  const say = (text) => sendTextToken(ws, `${lead}${text}`);
+
+  if (session.intent === "reschedule") {
+    session.callTypeLabel = "Reschedule";
+    session.stage = "ask-times";
+    say(
+      "We are sorry you can't make it. Can you give me some preferred days and times that I can send the team so they can look into some alternative options for you?"
+    );
+    return;
+  }
+
+  if (session.intent === "schedule") {
+    session.callTypeLabel = "Schedule";
+
+    if (isNewPatientConsultation(userText)) {
+      session.callTypeLabel = "New Patient Consultation";
+      session.appointmentType = userText;
+      session.reason = "New patient consultation";
+      session.stage = "ask-times";
+      say(
+        "Wonderful. We offer complimentary consultations, and we treat the whole family, children, teens, and adults. What days and times usually work best for you?"
+      );
+      return;
+    }
+
+    if (/\bretainer check\b/i.test(userText)) {
+      session.appointmentType = "Retainer check";
+      session.stage = "ask-times";
+      say("Thank you. What days and times usually work best for you?");
+      return;
+    }
+
+    session.stage = "ask-appointment-type";
+    say(
+      "Got it. What kind of appointment is this for? For example, a new patient consultation, braces appointment, retainer check, or new retainer."
+    );
+    return;
+  }
+
+  if (session.intent === "comfort-visit") {
+    session.callTypeLabel = "Comfort Visit";
+    session.stage = "ask-comfort-details";
+    say("In a few words, please let us know what is going on.");
+    return;
+  }
+
+  if (session.intent === "question") {
+    session.callTypeLabel = "Question";
+    session.stage = "ask-question-details";
+    say("What would you like to ask the team?");
+    return;
+  }
+
+  if (session.intent === "other-office") {
+    session.callTypeLabel = "Other Office";
+    session.stage = "ask-other-office-name";
+    say("Thank you. What dental office or lab are you calling from?");
+    return;
+  }
+
+  if (session.intent === "office-hours") {
+    session.stage = "ask-after-office-hours";
+    sendTextToken(ws, OFFICE_HOURS_REPLY);
+    return;
+  }
+
+  session.stage = "finish";
+  await finalizeAndNotify(session, ws);
+  sessions.delete(session.callSid);
 }
 
 async function finalizeAndNotify(session, ws) {
@@ -368,6 +643,7 @@ wss.on("connection", (ws) => {
           severity: "",
           sameDayAvailability: "",
           officeName: "",
+          pendingReason: "",
           stage: "ask-name",
         };
 
@@ -418,9 +694,52 @@ wss.on("connection", (ws) => {
       }
 
       if (session.stage === "ask-name") {
-        session.patientName = userText;
-        session.stage = "ask-reason";
+        if (looksEmergency(userText)) {
+          await handleEmergency(session, ws, userText);
+          return;
+        }
 
+        if (mentionsOfficeHours(userText)) {
+          const intent = classifyIntent(userText);
+          if (intent !== "office-hours" && intent !== "other") {
+            session.pendingReason = userText;
+            session.intent = intent;
+          }
+          session.stage = "ask-after-office-hours";
+          sendTextToken(ws, OFFICE_HOURS_REPLY);
+          return;
+        }
+
+        if (session.pendingReason && isDecliningFurtherHelp(userText)) {
+          session.stage = "finish";
+          session.pendingReason = "";
+          sendTextToken(
+            ws,
+            "You're welcome. Thank you for calling Messenger Orthodontics. Goodbye."
+          );
+          setTimeout(() => {
+            endConversation(ws, {
+              reason: "office-hours-complete",
+              callSid: session.callSid,
+              patientName: session.patientName,
+              intent: session.intent,
+            });
+          }, 4000);
+          sessions.delete(session.callSid);
+          return;
+        }
+
+        session.patientName = userText;
+
+        if (session.pendingReason) {
+          const reason = session.pendingReason;
+          session.pendingReason = "";
+          session.acknowledgeName = true;
+          await continueIntake(session, ws, reason);
+          return;
+        }
+
+        session.stage = "ask-reason";
         sendTextToken(
           ws,
           "Thank you. How can we help today? You can say schedule an appointment, reschedule, comfort visit, ask a question, office hours, or other office."
@@ -428,9 +747,15 @@ wss.on("connection", (ws) => {
         return;
       }
 
+      if (session.stage === "ask-reason") {
+        await continueIntake(session, ws, userText);
+        return;
+      }
+
       if (session.stage === "ask-after-office-hours") {
         if (isDecliningFurtherHelp(userText)) {
           session.stage = "finish";
+          session.pendingReason = "";
           sendTextToken(
             ws,
             "You're welcome. Thank you for calling Messenger Orthodontics. Goodbye."
@@ -449,108 +774,31 @@ wss.on("connection", (ws) => {
           return;
         }
 
-        session.stage = "ask-reason";
-      }
-
-      if (session.stage === "ask-reason") {
-        session.reason = userText;
-        session.intent = classifyIntent(userText);
-
         if (looksEmergency(userText)) {
-          session.callTypeLabel = "Emergency";
-
-          await safeText(
-            doctorEmergencyNumber,
-            `🚨 POSSIBLE ORTHO EMERGENCY
-Patient: ${session.patientName || "Not captured"}
-Caller: ${session.callerNumber || "Unknown"}
-Details: ${session.reason}`
-          );
-
-          await safeText(
-            officeLineTextNumber,
-            `🚨 POSSIBLE ORTHO EMERGENCY
-Patient: ${session.patientName || "Not captured"}
-Caller: ${session.callerNumber || "Unknown"}
-Details: ${session.reason}`
-          );
-
-          sendTextToken(
-            ws,
-            "Thank you. I've marked this as urgent and sent it to the team right away. If this is a serious medical emergency, please hang up and call 9 1 1."
-          );
-
-          setTimeout(() => {
-            endConversation(ws, {
-              reason: "possible-emergency",
-              callSid: session.callSid,
-            });
-          }, 4000);
-
-          sessions.delete(session.callSid);
+          await handleEmergency(session, ws, userText);
           return;
         }
 
-        if (session.intent === "reschedule") {
-          session.callTypeLabel = "Reschedule";
-          session.stage = "ask-times";
-          sendTextToken(
-            ws,
-            "We are sorry you can't make it. Can you give me some preferred days and times that I can send the team so they can look into some alternative options for you?"
-          );
-          return;
-        }
-
-        if (session.intent === "schedule") {
-          session.callTypeLabel = "Schedule";
-          session.stage = "ask-appointment-type";
-          sendTextToken(
-            ws,
-            "Got it. What kind of appointment is this for? For example, a new patient consultation, braces appointment, retainer check, or new retainer."
-          );
-          return;
-        }
-
-        if (session.intent === "comfort-visit") {
-          session.callTypeLabel = "Comfort Visit";
-          session.stage = "ask-comfort-details";
-          sendTextToken(
-            ws,
-            "In a few words, please let us know what is going on."
-          );
-          return;
-        }
-
-        if (session.intent === "question") {
-          session.callTypeLabel = "Question";
-          session.stage = "ask-question-details";
-          sendTextToken(
-            ws,
-            "What would you like to ask the team?"
-          );
-          return;
-        }
-
-        if (session.intent === "other-office") {
-          session.callTypeLabel = "Other Office";
-          session.reason = "";
-          session.stage = "ask-other-office-name";
-          sendTextToken(
-            ws,
-            "Thank you. What dental office or lab are you calling from?"
-          );
-          return;
-        }
-
-        if (session.intent === "office-hours") {
-          session.stage = "ask-after-office-hours";
+        if (mentionsOfficeHours(userText) && classifyIntent(userText) === "office-hours") {
           sendTextToken(ws, OFFICE_HOURS_REPLY);
           return;
         }
 
-        session.stage = "finish";
-        await finalizeAndNotify(session, ws);
-        sessions.delete(session.callSid);
+        if (!session.patientName) {
+          const intent = classifyIntent(userText);
+          if (!(session.pendingReason && (intent === "other" || intent === "office-hours"))) {
+            session.pendingReason = userText;
+            session.intent = intent;
+          }
+          session.stage = "ask-name";
+          sendTextToken(
+            ws,
+            "I can help with that. Please say the patient's first and last name."
+          );
+          return;
+        }
+
+        await continueIntake(session, ws, userText);
         return;
       }
 
@@ -641,6 +889,7 @@ Details: ${session.reason}`
 
       if (session.stage === "ask-same-day-availability") {
         session.sameDayAvailability = userText;
+        session.stage = "finish";
 
         const lines = [
   getTextHeader(session.callTypeLabel || "Comfort Visit"),
@@ -695,15 +944,19 @@ Details: ${session.reason}`
     if (currentCallSid && sessions.has(currentCallSid)) {
       const session = sessions.get(currentCallSid);
 
-      // A caller who only asked for office hours, then hung up, should not
-      // text the office. That stage is intentionally left out of this check.
-      if (session && session.stage === "ask-name") {
-        await notifyIncompleteCall(session);
-      } else if (session && session.stage === "ask-reason" && !session.reason) {
-        await notifyIncompleteCall(session);
+      sessions.delete(currentCallSid);
+
+      // Finished calls already texted the office. A caller who only heard
+      // office hours and hung up should not text the office either.
+      if (
+        !session ||
+        session.stage === "finish" ||
+        session.stage === "ask-after-office-hours"
+      ) {
+        return;
       }
 
-      sessions.delete(currentCallSid);
+      await notifyEarlyDisconnect(session);
     }
   });
 

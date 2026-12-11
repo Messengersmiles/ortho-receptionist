@@ -26,6 +26,7 @@ const OFFICE_HOURS_REPLY = [
   "Tuesdays alternate between 11 a.m. to 5 p.m. and 9 a.m. to 5 p.m.",
   "Wednesday and Thursday, 9 a.m. to 5 p.m.",
   "We are closed Friday through Sunday.",
+  "We also close briefly for lunch midday.",
   "Is there anything else we can help you with today? You can say schedule an appointment, reschedule, comfort visit, ask a question, other office, or no.",
 ].join(" ");
 
@@ -337,7 +338,7 @@ app.post("/voice", (req, res) => {
     voice: ELEVENLABS_VOICE,
     interruptible: "speech",
     welcomeGreeting:
-      "Hi, thank you for calling Messenger Orthodontics. Our team is currently unavailable to answer the phone, but I'm a virtual receptionist and I'm here to gather a few details so our team can get back to you promptly.",
+      "Hi, thank you for calling Messenger Orthodontics. Our team is currently unavailable, but I'm a virtual receptionist and I'm here to gather a few details so our team can better assist you.",
   });
 
   res.type("text/xml");
